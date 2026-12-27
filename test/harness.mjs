@@ -7,6 +7,7 @@ import path from "node:path";
 
 export const root = path.resolve(import.meta.dirname, "..");
 const ZEN = process.env.ZEN_BIN || "/Applications/Zen.app/Contents/MacOS/zen";
+const PYTHON = process.env.PYTHON_BIN || "python3";
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function until(fn, what, ms = 20000) {
@@ -105,7 +106,7 @@ export class Zen {
     const wrapper = path.join(this.mcpHome, "host.sh");
     fs.writeFileSync(
       wrapper,
-      `#!/bin/sh\nZEN_MCP_HOME='${this.mcpHome}' exec '${process.execPath}' '${path.join(root, "host/host.mjs")}'\n`,
+      `#!/bin/sh\nZEN_MCP_HOME='${this.mcpHome}' exec '${PYTHON}' '${path.join(root, "host/host.py")}'\n`,
       { mode: 0o755 }
     );
     const dir = path.join(this.home, "Library/Application Support/Mozilla/NativeMessagingHosts");
@@ -145,7 +146,7 @@ export class Zen {
 
 export class Client {
   constructor(zen, { cwd = root, roots } = {}) {
-    this.proc = spawn(process.execPath, [path.join(root, "server/index.mjs")], {
+    this.proc = spawn(PYTHON, [path.join(root, "server/main.py")], {
       cwd, env: { ...process.env, ZEN_MCP_HOME: zen.mcpHome }, stdio: ["pipe", "pipe", "inherit"],
     });
     this.waiting = new Map();

@@ -42,26 +42,34 @@ const places = {
 
 const manifestPath = places && path.join(places.hosts, "zen_mcp.json");
 
-/** `node` as found on PATH: the resolved path changes with every upgrade. */
-function findNode() {
-  for (const dir of (process.env.PATH || "").split(path.delimiter)) {
-    const file = path.join(dir, "node");
-    if (path.isAbsolute(dir) && !/(fnm_multishells|\/T\/|\/tmp\/)/.test(dir) && fs.existsSync(file)) {
-      return file;
-    }
+const PYTHON_DIRS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
+
+/** A Python that will still be there tomorrow: not one of a virtual environment or a version manager's shim. */
+function findPython() {
+  const dirs = (process.env.PATH || "").split(path.delimiter).filter(d => path.isAbsolute(d) && !/\/shims\/?$|\/T\/|\/tmp\//.test(d));
+  for (const file of new Set([...dirs, ...PYTHON_DIRS].map(d => path.join(d, "python3")))) {
+    try {
+      const [version, fits] = execFileSync(
+        file, ["-c", "import sys; print('%d.%d' % sys.version_info[:2], sys.version_info >= (3, 9) and sys.prefix == sys.base_prefix)"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10000 }
+      ).trim().split(" ");
+      if (fits === "True") {
+        return { file, version };
+      }
+    } catch {}
   }
-  return process.execPath;
+  return null;
 }
 
 const quote = s => `'${s.replaceAll("'", `'\\''`)}'`;
 
-function wrapper(name, script) {
-  // Zen and desktop apps start programs with a bare PATH, so spell out node.
-  const nodes = [...new Set([findNode(), "/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node", process.execPath])];
+function wrapper(python, name, script) {
+  // Zen and desktop apps start programs with a bare PATH, so spell out Python.
+  const pythons = [...new Set([python, ...PYTHON_DIRS.map(d => path.join(d, "python3"))])];
   const file = path.join(base, name);
   fs.writeFileSync(
     file,
-    `#!/bin/sh\nexport ZEN_MCP_HOME=${quote(base)}\nfor n in ${nodes.map(quote).join(" ")}; do\n  [ -x "$n" ] && exec "$n" ${quote(path.join(app, script))}\ndone\necho "zen-mcp: node not found" >&2\nexit 1\n`,
+    `#!/bin/sh\nexport ZEN_MCP_HOME=${quote(base)}\nfor p in ${pythons.map(quote).join(" ")}; do\n  [ -x "$p" ] && exec "$p" -E -s ${quote(path.join(app, script))}\ndone\necho "zen-mcp: python3 not found" >&2\nexit 1\n`,
     { mode: 0o755 }
   );
   return file;
@@ -142,6 +150,10 @@ function install() {
   if (path.resolve(root) === path.resolve(app)) {
     throw new Error("Run install from the project folder, not from the installed copy");
   }
+  const python = findPython();
+  if (!python) {
+    throw new Error("Zen MCP needs Python 3.9 or later. Install it from python.org or with Homebrew, then try again");
+  }
   const xpi = path.join(root, "dist", has("--lite") ? "zen-mcp-lite.xpi" : "zen-mcp.xpi");
   if (!fs.existsSync(xpi)) {
     execFileSync(process.execPath, [path.join(root, "scripts/build.mjs")], { stdio: "inherit" });
@@ -149,12 +161,12 @@ function install() {
   fs.mkdirSync(base, { recursive: true, mode: 0o700 });
   fs.rmSync(app, { recursive: true, force: true });
   for (const part of ["server", "host", "scripts"]) {
-    fs.cpSync(path.join(root, part), path.join(app, part), { recursive: true });
+    fs.cpSync(path.join(root, part), path.join(app, part), { recursive: true, filter: f => path.basename(f) !== "__pycache__" });
   }
   fs.copyFileSync(path.join(root, "package.json"), path.join(app, "package.json"));
   fs.copyFileSync(xpi, path.join(base, "zen-mcp.xpi"));
-  const host = wrapper("host.sh", "host/host.mjs");
-  const server = wrapper("server.sh", "server/index.mjs");
+  const host = wrapper(python.file, "host.sh", "host/host.py");
+  const server = wrapper(python.file, "server.sh", "server/main.py");
   fs.mkdirSync(places.hosts, { recursive: true });
   fs.writeFileSync(manifestPath, `${JSON.stringify({
     name: "zen_mcp", description: "Zen MCP native host", path: host, type: "stdio", allowed_extensions: [EXTENSION],
@@ -213,7 +225,9 @@ async function doctor() {
     bad += ok ? 0 : 1;
     console.log(ok ? `✓ ${good}` : `✗ ${fix}`);
   };
-  check(fs.existsSync(path.join(app, "server/index.mjs")), `Program in ${base}`, "The program is not installed: run install");
+  check(fs.existsSync(path.join(app, "server/main.py")), `Program in ${base}`, "The program is not installed: run install");
+  const python = findPython();
+  check(python, `Python ${python?.version} in ${python?.file}`, "Python 3.9 or later is missing: install it from python.org or with Homebrew, then run install");
   let manifest = null;
   try {
     manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
