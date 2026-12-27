@@ -64,6 +64,8 @@ Claude works in its own tabs, in the background. You can keep using Zen at the s
 
 Zen shows a window each time Claude needs something new. There are three kinds:
 
+![Three windows: allowing a site, allowing an area of Zen, and confirming that a space is deleted](images/permissions.png)
+
 | Request | When it shows up | Choices |
 | --- | --- | --- |
 | **A site** | The first time the session acts on that site | This session, always, deny |

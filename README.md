@@ -1,20 +1,70 @@
 # Zen MCP
 
-An MCP server that gives Claude the [Zen Browser](https://zen-browser.app). It has 37 tools: the 20 of *Claude in Chrome*, with the same names and parameters, and 17 for Zen itself (tabs, spaces, folders, bookmarks, history, downloads, settings and more).
+Let Claude use your [Zen Browser](https://zen-browser.app): read and fill in pages, and organise tabs, spaces, folders, bookmarks and more. It uses your everyday Zen, with your signed-in accounts, works in its own tabs in the background, and asks before it touches your things.
 
-It uses your everyday Zen, with your signed-in accounts, and works in its own tabs in the background. Anything that touches your own things asks you first.
+![Claude looks for a plant in a shop, asks for permission, picks one that fits and fills in the order without placing it](docs/images/order.gif)
 
-**[User guide](docs/GUIDE.md)**: first steps, example requests, permissions and common problems.
+<sub>A real session with Claude Code, shortened. The shop is invented.</sub>
+
+It has 37 tools: the 20 of *Claude in Chrome*, with the same names and parameters, and 17 for Zen itself.
+
+**[User guide](docs/GUIDE.md)** · [Install](#install) · [Tools](#tools) · [Security](#security)
 
 An independent project, not affiliated with Anthropic or the Zen team.
 
-```
-Claude ⇄ server/ (MCP, stdio) ⇄ Unix socket only you can use ⇄ host/ (native messaging) ⇄ extension/ (in Zen)
-```
+## What is MCP?
 
-It opens no network ports and does not turn on remote debugging. It has no npm dependencies and needs Node 20 or later. It works on macOS; the installer supports Linux, but that has not been tested.
+The Model Context Protocol is a common language between AI apps and the programs that do things for them. A program that speaks it is an *MCP server*: it tells the AI which tools it has, and runs them when asked. This one has tools for Zen.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcp-dark.svg">
+  <img src="docs/images/mcp-light.svg" alt="You ask Claude to tidy up your tabs. Claude asks Zen MCP to create a folder, Zen MCP makes it in Zen, and the result comes back the same way to you.">
+</picture>
+
+You never call a tool yourself. You say what you want, and Claude picks the tools and puts the results together.
+
+## What you can ask for
+
+### Organise your tabs
+
+![Before and after: nine loose tabs end up in three folders, Lisbon trip, Cooking and Web development](docs/images/folders.png)
+
+### See a site the way others do
+
+![A shop in a normal window, and the same shop on an emulated iPhone in dark mode](docs/images/phone.png)
+
+<sub>Both are real sessions, on invented pages.</sub>
+
+### And more
+
+| Say | What happens |
+| --- | --- |
+| *Find that article about time zones that I read last week* | Searches your history |
+| *Open `localhost:3000`, look at the console errors and fix them* | Reads the console, then edits your code |
+| *Fill in this form with the data in `customer.json`, but do not submit it* | Fills it in and leaves the last click to you |
+| *Create a space called "Holidays" and move the travel tabs there* | Makes the space and moves them |
+| *Save this whole page as a PDF* | Puts the file in your downloads folder |
+
+The [guide](docs/GUIDE.md#what-you-can-ask-for) has more.
+
+## You stay in control
+
+![Three windows: allowing a site, allowing an area of Zen, and confirming that a space is deleted](docs/images/permissions.png)
+
+Saved passwords, cookie values, private windows and locked spaces are always out of reach. See [Security](#security).
+
+## How it is built
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/inside-dark.svg">
+  <img src="docs/images/inside-light.svg" alt="Claude Code talks to the Python server over stdio. The server reaches the Python host through a Unix socket that only you can open. The host passes messages to the JavaScript extension in Zen, which asks for your permission and then acts on pages, tabs, spaces, bookmarks and the rest.">
+</picture>
+
+The extension is in JavaScript, the only language that browsers run. The server and the host are in Python, with nothing but its standard library.
 
 ## Install
+
+You need macOS, Zen, Python 3.9 or later, and Node 20 or later for the installer and the tests. The installer supports Linux too, but that has not been tested.
 
 1. Download the project, then set up the files, the Zen preferences and the Claude Code entry:
 
@@ -116,6 +166,7 @@ Left out on purpose: saved passwords, cookie values, private windows, locked spa
 - **Files**: `file_upload` only reads from the session's folders (the working folder, the ones Claude declares and those in `ZEN_MCP_UPLOAD_DIRS`) and refuses anything that looks like a credential.
 - **Secrets**: passwords, cookies, JWTs and tokens in addresses come out redacted, also in tab lists, history and bookmarks. This is a safety net, not a guarantee.
 - Zen's internal pages and those of other extensions are out of reach.
+- **What Claude reads leaves your computer** as part of the conversation, like anything else you show it. Do not use it on pages that you would not paste into a chat.
 
 ## Development
 
@@ -123,16 +174,17 @@ Left out on purpose: saved passwords, cookie values, private windows, locked spa
 npm test
 ```
 
-This starts a separate Zen, without a window, with a temporary profile and home folder: it does not touch yours. `node test/run.mjs --lite` tests the lite version, `--window` shows the window, and a regular expression filters the tests by name. To test another version of Zen, put the path of its executable in `ZEN_BIN`.
+This runs the Python tests and then starts a separate Zen, without a window, with a temporary profile and home folder: it does not touch yours. `node test/run.mjs --lite` tests the lite version, `--window` shows the window, and a regular expression filters the tests by name. To test another version of Zen, put the path of its executable in `ZEN_BIN`; for another Python, use `PYTHON_BIN`.
 
 | Folder | What it has |
 | --- | --- |
-| `server/` | MCP server: tool definitions, files, connection to Zen |
-| `host/` | Process that Zen starts and that links the extension to the server |
+| `server/` | MCP server, in Python: tool definitions, files, connection to Zen |
+| `host/` | Process in Python that Zen starts and that links the extension to the server |
 | `extension/background/` | The tools, the permissions and the sessions |
 | `extension/content/` | What runs in the pages |
 | `extension/experiment/` | Privileged code: trusted input, spaces, folders, settings |
-| `test/` | End-to-end tests |
+| `scripts/` | Installer and build |
+| `test/` | End-to-end tests, and unit tests of the Python side |
 
 The test pages are in Portuguese on purpose: they cover accented text and requests to `find` in Portuguese.
 
