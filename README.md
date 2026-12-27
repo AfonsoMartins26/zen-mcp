@@ -1,3 +1,5 @@
+<img src="extension/icons/icon.svg" alt="" width="72">
+
 # Zen MCP
 
 Let Claude use your [Zen Browser](https://zen-browser.app): read and fill in pages, and organise tabs, spaces, folders, bookmarks and more. It uses your everyday Zen, with your signed-in accounts, works in its own tabs in the background, and asks before it touches your things.

@@ -1,6 +1,6 @@
 {
   "name": "zen-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "MCP server for the Zen browser: the Claude in Chrome tools, plus Zen's own tabs, spaces, bookmarks, history and settings",
   "type": "module",
   "license": "MIT",

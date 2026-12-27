@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#f76f53" stroke-width="4"/><circle cx="24" cy="24" r="11" fill="none" stroke="#f76f53" stroke-width="4"/><circle cx="24" cy="24" r="4" fill="#f76f53"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="#f76f53" stroke-linecap="round" stroke-linejoin="round">
+  <title>Zen MCP</title>
+  <path d="M38 47H172L40 205H106" stroke-width="42"/>
+  <path d="M156 137L232 167L196 183L179 223Z" fill="#f76f53" stroke-width="16"/>
+</svg>
