@@ -219,8 +219,11 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     assert.deepEqual((await get(id)).tabs.sort(), [a, b].sort());
     const sub = /id ([^)]+)\)/.exec((await call("zen_folders", { action: "create", name: "Dentro", parent: id })).text)[1];
     assert.equal((await get(sub)).parent, id);
-    await call("zen_folders", { action: "update", folder: id, name: "Livros" });
+    await call("zen_folders", { action: "update", folder: id, name: "Livros", icon: "🍋" });
     assert.equal((await get(id)).name, "Livros");
+    const drawn = `(async () => { const i = new Image(); i.src = document.getElementById(${JSON.stringify(id)}).icon.querySelector("svg .icon image").getAttribute("href"); await i.decode(); return i.src; })()`;
+    assert.match(decodeURIComponent(await chrome(drawn)), /^data:image\/svg.*🍋/);
+    assert.match((await raw("zen_folders", { action: "update", folder: id, icon: "<b>" })).text, /icon must be an emoji/);
     await call("zen_folders", { action: "collapse", folder: id });
     assert.equal((await get(id)).collapsed, true);
     await call("zen_folders", { action: "expand", folder: id });

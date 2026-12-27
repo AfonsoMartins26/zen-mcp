@@ -102,8 +102,14 @@ export function browserMethods(extension, Fail) {
     if (/^[a-z0-9-]+$/.test(icon)) {
       return `${ICONS}${icon}.svg`;
     }
-    need([...icon].length <= 8 && !/[:/<>]/.test(icon), "icon must be an emoji or the name of a built-in icon, such as \"book\" or \"rocket\"");
+    need([...icon].length <= 8 && !/[:/<>&]/.test(icon), "icon must be an emoji or the name of a built-in icon, such as \"book\" or \"rocket\"");
     return icon;
+  };
+  // Folders draw their icon as an image, so an emoji has to become one, as in Zen's own picker.
+  const folderIcon = icon => {
+    const url = iconUrl(icon);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="28" font-size="28">${icon}</text></svg>`;
+    return url.startsWith(ICONS) ? url : `data:image/svg+xml,${encodeURIComponent(svg)}`;
   };
   const iconName = icon => (icon?.startsWith(ICONS) ? icon.slice(ICONS.length, -4) : icon || "");
 
@@ -387,7 +393,7 @@ export function browserMethods(extension, Fail) {
       });
       (tabIds?.length ? tabsOf(tabIds).tabs : []).forEach(t => intoFolder(win, t, f));
       if (icon) {
-        win.gZenFolders.setFolderUserIcon(f, iconUrl(icon));
+        win.gZenFolders.setFolderUserIcon(f, folderIcon(icon));
       }
       return f.id;
     },
@@ -399,7 +405,7 @@ export function browserMethods(extension, Fail) {
         f.labelElement.onRenameFinished(name);
       }
       if (icon !== undefined) {
-        win.gZenFolders.setFolderUserIcon(f, icon ? iconUrl(icon) : "");
+        win.gZenFolders.setFolderUserIcon(f, icon ? folderIcon(icon) : "");
         f.dispatchEvent(new win.CustomEvent("TabGroupUpdate", { bubbles: true }));
       }
       if (collapsed !== undefined) {

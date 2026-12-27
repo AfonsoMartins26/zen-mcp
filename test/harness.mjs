@@ -140,7 +140,7 @@ export class Zen {
   }
 
   clean() {
-    fs.rmSync(this.dir, { recursive: true, force: true });
+    fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // Zen may still be writing
   }
 }
 
