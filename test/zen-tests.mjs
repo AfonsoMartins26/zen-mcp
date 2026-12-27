@@ -48,11 +48,11 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
   test("the user's tabs need a permission of their own, and can be refused", async () => {
     await go("/"); // so that only the user's tabs show the article
     await userTab("/article");
-    const no = await answering("Recusar", "zen_tabs", { action: "list" });
+    const no = await answering("Deny", "zen_tabs", { action: "list" });
     assert.ok(no.error);
     assert.match(no.text, /declined to give this session access to their tabs/);
-    assert.match(no.said, /separadores, espaços/);
-    const yes = await answering("Permitir nesta sessão", "zen_tabs", { action: "list" });
+    assert.match(no.said, /your tabs, spaces/);
+    const yes = await answering("Allow for this session", "zen_tabs", { action: "list" });
     assert.ok(!yes.error, yes.text);
     assert.match(yes.text, /"Artigo" http/);
     assert.match(yes.text, /in this session/);
@@ -95,10 +95,10 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
       await userTab("/old");
     }
     const all = [...(await list({ query: "artigo" })).matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])).slice(-5);
-    const no = await answering("Cancelar", "zen_tabs", { action: "close", tabIds: all });
+    const no = await answering("Cancel", "zen_tabs", { action: "close", tabIds: all });
     assert.match(no.text, /did not confirm/);
-    assert.match(no.said, /Fechar 5 dos teus separadores/);
-    const yes = await answering("Fechar", "zen_tabs", { action: "close", tabIds: all });
+    assert.match(no.said, /Close 5 of your tabs/);
+    const yes = await answering("Close", "zen_tabs", { action: "close", tabIds: all });
     assert.match(yes.text, /Closed 5 tabs/);
   });
 
@@ -160,9 +160,9 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     assert.equal((await get()).index, 0);
     await call("zen_spaces", { action: "switch", space: start[0].id });
     assert.match((await raw("zen_spaces", { action: "switch", space: "Marte" })).text, /No space "Marte"/);
-    assert.match((await answering("Cancelar", "zen_spaces", { action: "delete", space: "Provas" })).text, /nothing was changed/);
-    const gone = await answering("Apagar", "zen_spaces", { action: "delete", space: "Provas" });
-    assert.match(gone.said, /Apagar o espaço "Provas"[^]*o separador que lá está/);
+    assert.match((await answering("Cancel", "zen_spaces", { action: "delete", space: "Provas" })).text, /nothing was changed/);
+    const gone = await answering("Delete", "zen_spaces", { action: "delete", space: "Provas" });
+    assert.match(gone.said, /Delete the space "Provas"[^]*closes the tab in it/);
     assert.match(gone.text, /Deleted the space "Provas"/);
     assert.equal((await json("zen_spaces", { action: "list" })).length, start.length);
     assert.match((await raw("zen_spaces", { action: "delete", space: start[0].id })).text, /at least one space/);
@@ -196,7 +196,7 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     }
     assert.doesNotMatch((await call("tabs_context_mcp")).text, /Artigo/);
     await chrome("{ const s = gZenWorkspaces.getWorkspaces().find(x => x.name === 'Cofre'); s.locked = false; gZenWorkspaces.saveWorkspace(s); 1 }");
-    await answering("Apagar", "zen_spaces", { action: "delete", space: "Cofre" });
+    await answering("Delete", "zen_spaces", { action: "delete", space: "Cofre" });
   }, full);
 
   test("private windows are out of reach", async () => {
@@ -233,8 +233,8 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     assert.equal(await get(id), undefined);
     assert.match(await list(), new RegExp(`\\[${a}\\]`));
     const last = /id ([^)]+)\)/.exec((await call("zen_folders", { action: "create", name: "Fim", tabIds: [a, b] })).text)[1];
-    const gone = await answering("Apagar", "zen_folders", { action: "delete", folder: last });
-    assert.match(gone.said, /os 2 separadores/);
+    const gone = await answering("Delete", "zen_folders", { action: "delete", folder: last });
+    assert.match(gone.said, /the 2 tabs in it/);
     assert.equal(await get(last), undefined);
     assert.doesNotMatch(await list(), new RegExp(`\\[(${a}|${b})\\]`));
   }, full);
@@ -267,7 +267,7 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
       assert.equal((await json("zen_windows", { action: "arrange", windowId: id, main_screen: true })).onMainScreen, true);
     }
     await call("zen_windows", { action: "focus", windowId: id });
-    const gone = await answering("Fechar", "zen_windows", { action: "close", windowId: id });
+    const gone = await answering("Close", "zen_windows", { action: "close", windowId: id });
     assert.match(gone.text, /Closed window/, gone.text);
     const [left] = await until(async () => {
       const all = await json("zen_windows", { action: "list" });
@@ -288,7 +288,7 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
   }, full);
 
   test("zen_settings: only looks and behaviour, with the right type", async () => {
-    const first = await answering("Permitir sempre", "zen_settings", { action: "list", query: "compact" });
+    const first = await answering("Always allow", "zen_settings", { action: "list", query: "compact" });
     assert.match(first.text, /zen\.view\.compact\.hide-toolbar = false/);
     await call("zen_settings", { action: "set", name: "zen.view.compact.hide-toolbar", value: true });
     assert.equal(await chrome("Services.prefs.getBoolPref('zen.view.compact.hide-toolbar')"), true);
@@ -303,7 +303,7 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     const all = await json("zen_addons", { action: "list" });
     const me = all.find(a => a.id === "zen-mcp@zen-mcp.local");
     assert.ok(me.enabled);
-    const r = await answering("Desligar", "zen_addons", { action: "disable", id: me.id });
+    const r = await answering("Turn off", "zen_addons", { action: "disable", id: me.id });
     assert.match(r.text, /cannot switch itself/);
     assert.ok((await raw("zen_addons", { action: "disable", id: "nada" })).error);
     const dir = path.join(zen.dir, "addon");
@@ -312,16 +312,16 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     await zen.bidi.send("webExtension.install", { extensionData: { type: "path", path: dir } });
     const on = async () => (await json("zen_addons", { action: "list" })).find(a => a.id === "cobaia@test").enabled;
     assert.equal(await on(), true);
-    assert.match((await answering("Cancelar", "zen_addons", { action: "disable", id: "cobaia@test" })).said, /Desligar "Cobaia"/);
+    assert.match((await answering("Cancel", "zen_addons", { action: "disable", id: "cobaia@test" })).said, /Turn off "Cobaia"/);
     assert.equal(await on(), true);
-    await answering("Desligar", "zen_addons", { action: "disable", id: "cobaia@test" });
+    await answering("Turn off", "zen_addons", { action: "disable", id: "cobaia@test" });
     assert.equal(await on(), false);
-    await answering("Ligar", "zen_addons", { action: "enable", id: "cobaia@test" });
+    await answering("Turn on", "zen_addons", { action: "enable", id: "cobaia@test" });
     assert.equal(await on(), true);
   }, full);
 
   test("bookmarks: create, search, move, edit, remove", async () => {
-    const first = await answering("Permitir nesta sessão", "bookmarks", { action: "create", title: "Pasta de teste" });
+    const first = await answering("Allow for this session", "bookmarks", { action: "create", title: "Pasta de teste" });
     const folder = /bookmark folder (\S+)/.exec(first.text)[1];
     const id = /bookmark (\S+)/.exec((await call("bookmarks", { action: "create", title: "Fruta", url: `${base}/article?token=segredo123`, parentId: folder })).text)[1];
     const found = await json("bookmarks", { action: "search", query: "Fruta" });
@@ -330,14 +330,14 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     assert.equal((await json("bookmarks", { action: "update", id, title: "Mangas", url: "exemplo.pt" })).url, "https://exemplo.pt/");
     assert.equal((await json("bookmarks", { action: "list", id: folder }))[0].title, "Mangas");
     assert.ok((await raw("bookmarks", { action: "create", title: "x", url: "javascript:alert(1)" })).error);
-    const gone = await answering("Apagar", "bookmarks", { action: "remove", id: folder });
-    assert.match(gone.said, /pasta de favoritos "Pasta de teste"[^]*Tem 1 favorito/);
+    const gone = await answering("Delete", "bookmarks", { action: "remove", id: folder });
+    assert.match(gone.said, /bookmark folder "Pasta de teste"[^]*It has 1 bookmark\./);
     assert.deepEqual(await json("bookmarks", { action: "search", query: "Mangas" }), []);
   });
 
   test("history: search and remove", async () => {
     await go("/article?q=historia");
-    const first = await answering("Permitir nesta sessão", "history", { action: "search", query: "historia" });
+    const first = await answering("Allow for this session", "history", { action: "search", query: "historia" });
     assert.ok(!first.error, first.text);
     // Zen takes a moment to write the visit down.
     const [h] = await until(async () => {
@@ -345,14 +345,14 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
       return found.length && found;
     }, "the visit to be recorded", 8000);
     assert.match(h.url, /q=historia/);
-    assert.match((await answering("Cancelar", "history", { action: "remove", urls: [h.url] })).text, /did not confirm/);
-    await answering("Apagar", "history", { action: "remove", urls: [h.url] });
+    assert.match((await answering("Cancel", "history", { action: "remove", urls: [h.url] })).text, /did not confirm/);
+    await answering("Delete", "history", { action: "remove", urls: [h.url] });
     assert.deepEqual(await json("history", { action: "search", query: "historia" }), []);
     assert.ok((await raw("history", { action: "search", from: "ontem" })).error);
   });
 
   test("downloads: start, list, forget, and a warning for programs", async () => {
-    const first = await answering("Permitir nesta sessão", "downloads", { action: "start", url: `${base}/api/data`, filename: "dados.json" });
+    const first = await answering("Allow for this session", "downloads", { action: "start", url: `${base}/api/data`, filename: "dados.json" });
     const d = JSON.parse(first.text);
     assert.equal(d.state, "complete");
     assert.equal(fs.readFileSync(d.file, "utf8"), '{"ok":true}');
@@ -360,8 +360,8 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     await call("downloads", { action: "forget", id: d.id });
     assert.ok(fs.existsSync(d.file));
     assert.ok((await raw("downloads", { action: "show", id: d.id })).error);
-    const no = await answering("Cancelar", "downloads", { action: "start", url: `${base}/api/data`, filename: "instala.dmg" });
-    assert.match(no.said, /pode correr no teu computador/);
+    const no = await answering("Cancel", "downloads", { action: "start", url: `${base}/api/data`, filename: "instala.dmg" });
+    assert.match(no.said, /can run on your computer/);
     assert.ok(no.error);
     assert.ok((await raw("downloads", { action: "start", url: `${base}/api/data`, filename: "../../fora.json" })).error);
   });
@@ -441,9 +441,9 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     assert.match(r.text, /"sabor"/);
     assert.match(r.text, /"cesto"/);
     assert.doesNotMatch(r.text, /segredo/);
-    const gone = await answering("Apagar", "site_data", { action: "clear", tabId: tab() });
+    const gone = await answering("Delete", "site_data", { action: "clear", tabId: tab() });
     assert.match(gone.text, /Cleared/);
-    assert.match(gone.said, /comuns a todas as portas de 127\.0\.0\.1/);
+    assert.match(gone.said, /all ports of 127\.0\.0\.1 share their cookies/);
     await go("/");
     assert.equal(await js("String(document.cookie.length + localStorage.length)"), "0");
   });

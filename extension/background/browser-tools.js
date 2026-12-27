@@ -200,7 +200,7 @@ async function zenTabs(session, args) {
         throw new ToolError(`Nothing was closed: tab${s(risky.length)} ${risky.join(", ")} may have unsaved input. Pass force: true only if the user agreed to lose it.`);
       }
       if (theirs.length >= 5) {
-        await confirm(session, `Fechar ${theirs.length} dos teus separadores?`, theirs.map(t => t.title).slice(0, 8).join("\n") + (theirs.length > 8 ? `\n… e mais ${theirs.length - 8}` : ""), "Fechar");
+        await confirm(session, `Close ${theirs.length} of your tabs?`, theirs.map(t => t.title).slice(0, 8).join("\n") + (theirs.length > 8 ? `\n… and ${theirs.length - 8} more` : ""), "Close");
       }
       await closeTabs(ids);
       return [text(`Closed ${ids.length} tab${s(ids.length)}. zen_tabs with action "reopen" brings the last one back.`)];
@@ -319,7 +319,7 @@ async function zenSpaces(session, args) {
       if (what.spaces < 2) {
         throw new ToolError("Zen needs at least one space");
       }
-      await confirm(session, `Apagar o espaço "${what.name}"?`, what.tabs ? `Fecha também ${what.tabs === 1 ? "o separador que lá está" : `os ${what.tabs} separadores que lá estão`}. O espaço não se recupera.` : "Está vazio. O espaço não se recupera.", "Apagar");
+      await confirm(session, `Delete the space "${what.name}"?`, what.tabs ? `This also closes ${what.tabs === 1 ? "the tab in it" : `the ${what.tabs} tabs in it`}. The space cannot be recovered.` : "It is empty. The space cannot be recovered.", "Delete");
       if (!(await zen("spaceDelete", { ...where(args), space: what.id }))) {
         throw new ToolError("Zen did not delete the space");
       }
@@ -375,7 +375,7 @@ async function zenFolders(session, args) {
       required(args, "folder");
       const what = await zen("contents", { ...where(args), folder });
       if (what.tabs) {
-        await confirm(session, `Apagar a pasta "${what.name}"?`, `Fecha também ${what.tabs === 1 ? "o separador que lá está" : `os ${what.tabs} separadores que lá estão`}.`, "Apagar");
+        await confirm(session, `Delete the folder "${what.name}"?`, `This also closes ${what.tabs === 1 ? "the tab in it" : `the ${what.tabs} tabs in it`}.`, "Delete");
       }
       if (!(await zen("folderDelete", { ...where(args), folder: what.id }))) {
         throw new ToolError("Zen did not delete the folder");
@@ -479,7 +479,7 @@ async function zenWindows(session, args) {
         throw new ToolError("This is the only Zen window. Closing Zen is up to the user.");
       }
       const tabs = await browser.tabs.query({ windowId });
-      await confirm(session, "Fechar esta janela do Zen?", `"${all.find(w => w.id === windowId)?.title || ""}", com ${tabs.length} ${tabs.length === 1 ? "separador" : "separadores"}.`, "Fechar");
+      await confirm(session, "Close this Zen window?", `"${all.find(w => w.id === windowId)?.title || ""}", with ${tabs.length} tab${s(tabs.length)}.`, "Close");
       await timeout(browser.windows.remove(windowId), 8000, "Zen is asking the user whether to leave a page with unsaved input");
       return [text(`Closed window ${windowId}`)];
     },
@@ -547,8 +547,8 @@ async function zenAddons(session, args) {
       throw new ToolError(`No extension, theme or mod with id ${args.id}. Use action "list" to see them.`);
     }
     await confirm(
-      session, `${on ? "Ligar" : "Desligar"} "${a.name}"?`,
-      on ? "Volta a funcionar em todos os sites a que tem acesso." : "Deixa de funcionar em todo o Zen até a voltares a ligar.", on ? "Ligar" : "Desligar"
+      session, `Turn ${on ? "on" : "off"} "${a.name}"?`,
+      on ? "It will work again on every site it has access to." : "It stops working everywhere in Zen until you turn it back on.", on ? "Turn on" : "Turn off"
     );
     await zen("addonEnable", { id: args.id, on });
     return [text(`${on ? "Enabled" : "Disabled"} ${a.name}`)];
@@ -604,7 +604,7 @@ async function bookmarks(session, args) {
       const b = await get(id);
       const count = n => (n.children || []).reduce((sum, c) => sum + (c.url ? 1 : count(c)), 0);
       const inside = b.url ? 0 : count((await browser.bookmarks.getSubTree(id))[0]);
-      await confirm(session, `Apagar ${b.url ? "o favorito" : "a pasta de favoritos"} "${b.title}"?`, b.url ? hostOf(b.url) : `Tem ${inside} ${inside === 1 ? "favorito" : "favoritos"}. Não se recupera.`, "Apagar");
+      await confirm(session, `Delete the bookmark${b.url ? "" : " folder"} "${b.title}"?`, b.url ? hostOf(b.url) : `It has ${inside} bookmark${s(inside)}. It cannot be recovered.`, "Delete");
       await browser.bookmarks.removeTree(id);
       return [text(`Removed ${JSON.stringify(b.title)}`)];
     },
@@ -634,7 +634,7 @@ async function history(session, args) {
     remove: async () => {
       required(args, "urls");
       const urls = [].concat(args.urls).map(String);
-      await confirm(session, `Apagar ${urls.length} ${urls.length === 1 ? "página" : "páginas"} do histórico?`, `${urls.slice(0, 6).join("\n")}${urls.length > 6 ? `\n… e mais ${urls.length - 6}` : ""}`, "Apagar");
+      await confirm(session, `Delete ${urls.length} page${s(urls.length)} from your history?`, `${urls.slice(0, 6).join("\n")}${urls.length > 6 ? `\n… and ${urls.length - 6} more` : ""}`, "Delete");
       for (const url of urls) {
         await browser.history.deleteUrl({ url });
       }
@@ -675,7 +675,7 @@ async function downloads(session, args) {
       await ensureAllowed(session, url);
       const name = args.filename || decodeURIComponent(new URL(url).pathname.split("/").pop() || "");
       if (RUNS.test(name)) {
-        await confirm(session, `Descarregar "${name}"?`, `Vem de ${hostOf(url)} e é um ficheiro que pode correr no teu computador.`, "Descarregar");
+        await confirm(session, `Download "${name}"?`, `It comes from ${hostOf(url)} and is a file that can run on your computer.`, "Download");
       }
       const id = await browser.downloads.download({ url, saveAs: false, conflictAction: "uniquify", ...(args.filename ? { filename: args.filename } : {}) })
         .catch(e => {
@@ -901,7 +901,7 @@ async function siteData(session, args) {
       ];
     },
     clear: async () => {
-      await confirm(session, `Apagar os dados de ${hostname}?`, "Apaga cookies e armazenamento deste site. Terminas a sessão nele e perdes o que lá estiver guardado só no browser." + (shared ? ` Atenção: os cookies são comuns a todas as portas de ${hostname}, por isso saem também os dos teus outros projetos nesse endereço.` : ""), "Apagar");
+      await confirm(session, `Delete the data of ${hostname}?`, "This deletes the site's cookies and storage. You will be signed out, and lose anything it keeps only in this browser." + (shared ? ` Careful: all ports of ${hostname} share their cookies, so those of your other projects at that address go too.` : ""), "Delete");
       // The open page keeps its own copy of the storage, which would come back.
       await inPage(args.tabId, async () => {
         try {

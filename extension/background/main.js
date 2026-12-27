@@ -161,7 +161,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   return Object.hasOwn(ui, msg?.type) ? Promise.resolve(ui[msg.type](msg)) : undefined;
 });
 
-browser.menus.create({ id: "share", title: "Partilhar com o Claude", contexts: ["tab"] });
+browser.menus.create({ id: "share", title: "Share with Claude", contexts: ["tab"] });
 browser.menus.onClicked.addListener((info, tab) => {
   const latest = [...sessions.values()].filter(s => s.connected).pop();
   if (info.menuItemId === "share" && latest) {

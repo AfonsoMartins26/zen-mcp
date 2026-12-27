@@ -86,11 +86,11 @@ export async function ensureAllowed(session, url) {
 
 /** Parts of the browser that hold the user's own things. Asked for once, apart from the sites. */
 export const AREAS = {
-  tabs: "ver e organizar os teus separadores, espaços, pastas e janelas",
-  bookmarks: "ver e alterar os teus favoritos",
-  history: "consultar o teu histórico",
-  downloads: "ver as tuas transferências e descarregar ficheiros",
-  settings: "ver e mudar definições do Zen, extensões e mods",
+  tabs: "see and organise your tabs, spaces, folders and windows",
+  bookmarks: "see and change your bookmarks",
+  history: "look things up in your history",
+  downloads: "see your downloads and download files",
+  settings: "see and change Zen's settings, extensions and mods",
 };
 
 export async function ensureArea(session, area) {

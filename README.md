@@ -1,22 +1,22 @@
 # Zen MCP
 
-Servidor MCP que dá ao Claude o [Zen Browser](https://zen-browser.app). Traz 37 ferramentas: as 20 do *Claude in Chrome*, com os mesmos nomes e parâmetros, e 17 para o próprio Zen (separadores, espaços, pastas, favoritos, histórico, transferências, definições e mais).
+An MCP server that gives Claude the [Zen Browser](https://zen-browser.app). It has 37 tools: the 20 of *Claude in Chrome*, with the same names and parameters, and 17 for Zen itself (tabs, spaces, folders, bookmarks, history, downloads, settings and more).
 
-Usa o teu Zen de sempre, com as tuas sessões iniciadas, e trabalha em separadores próprios em segundo plano. O que toca nas tuas coisas pede-te autorização.
+It uses your everyday Zen, with your signed-in accounts, and works in its own tabs in the background. Anything that touches your own things asks you first.
 
-**[Guia de utilização](docs/GUIA.md)**: primeiros passos, exemplos de pedidos, autorizações e problemas comuns.
+**[User guide](docs/GUIDE.md)**: first steps, example requests, permissions and common problems.
 
-Projeto independente, sem ligação à Anthropic nem à equipa do Zen.
+An independent project, not affiliated with Anthropic or the Zen team.
 
 ```
-Claude ⇄ server/ (MCP, stdio) ⇄ socket Unix só teu ⇄ host/ (native messaging) ⇄ extension/ (no Zen)
+Claude ⇄ server/ (MCP, stdio) ⇄ Unix socket only you can use ⇄ host/ (native messaging) ⇄ extension/ (in Zen)
 ```
 
-Não abre portas de rede nem ativa o modo de depuração remota. Não tem dependências npm; precisa de Node 20 ou mais recente. Funciona em macOS; o Linux está previsto no instalador mas não foi testado.
+It opens no network ports and does not turn on remote debugging. It has no npm dependencies and needs Node 20 or later. It works on macOS; the installer supports Linux, but that has not been tested.
 
-## Instalar
+## Install
 
-1. Descarrega o projeto e prepara os ficheiros, as preferências do Zen e o registo no Claude Code:
+1. Download the project, then set up the files, the Zen preferences and the Claude Code entry:
 
    ```bash
    git clone https://github.com/AfonsoMartins26/zen-mcp.git
@@ -24,122 +24,128 @@ Não abre portas de rede nem ativa o modo de depuração remota. Não tem depend
    node scripts/install.mjs install --prefs --claude
    ```
 
-2. Reinicia o Zen: fecha-o com Cmd+Q (fechar a janela não chega) e volta a abri-lo.
-3. Instala a extensão e confirma no Zen:
+2. Restart Zen: quit it with Cmd+Q (closing the window is not enough) and open it again.
+3. Install the extension and confirm it in Zen:
 
    ```bash
    node ~/.zen-mcp/app/scripts/install.mjs open
    ```
 
-4. Abre uma sessão nova do Claude. Para ver se está tudo ligado:
+4. Start a new Claude session. To check that everything is connected:
 
    ```bash
    node ~/.zen-mcp/app/scripts/install.mjs doctor
    ```
 
-Sem `--prefs` e `--claude`, o instalador não mexe no perfil do Zen nem na configuração do Claude.
+Without `--prefs` and `--claude`, the installer leaves your Zen profile and your Claude configuration alone.
 
-### O que `--prefs` muda, e porquê
+### What `--prefs` changes, and why
 
-| Preferência | Valor | Consequência |
+| Preference | Value | Consequence |
 | --- | --- | --- |
-| `xpinstall.signatures.required` | `false` | O Zen aceita extensões não assinadas pela Mozilla. Vale para **todas** as extensões, não só esta. |
-| `extensions.experiments.enabled` | `true` | Extensões podem trazer código privilegiado. É o que permite cliques e teclas fidedignos. |
+| `xpinstall.signatures.required` | `false` | Zen accepts extensions that Mozilla has not signed. This applies to **all** extensions, not only this one. |
+| `extensions.experiments.enabled` | `true` | Extensions may carry privileged code. This is what makes trusted clicks and keys possible. |
 
-Com isto ligado, instala só extensões em que confias: uma extensão maliciosa que aceites ganha acesso total ao browser.
+With these on, install only extensions you trust: a malicious extension that you accept gets full access to the browser.
 
-### Versão lite
+### Lite version
 
-`dist/zen-mcp-lite.xpi` não tem código privilegiado e dispensa a segunda preferência. Sem mudar nenhuma, podes carregá-la em `about:debugging` → *Este Zen* → *Carregar extra temporário*, mas desaparece ao fechar o Zen. Diferenças:
+`dist/zen-mcp-lite.xpi` has no privileged code and does not need the second preference. Without changing either, you can load it in `about:debugging` → *This Zen* → *Load Temporary Add-on*, but it goes away when you quit Zen. To create the file, run `npm run build`. Differences:
 
-- os cliques e as teclas são eventos simulados (`isTrusted: false`), que alguns sites ignoram;
-- não responde a diálogos `alert`/`confirm`/`prompt` nem deteta o aviso "Sair da página?";
-- não intercepta seletores de ficheiros abertos por botões;
-- `javascript_tool` falha em páginas com CSP estrito, e a consola pode perder as primeiras mensagens;
-- não tem espaços, pastas, ecrã dividido, Glance, comandos, multimédia, definições, extensões, emulação nem PDF.
+- clicks and keys are simulated events (`isTrusted: false`), which some sites ignore;
+- it does not answer `alert`/`confirm`/`prompt` dialogs or notice the "Leave site?" warning;
+- it does not intercept file pickers opened by buttons;
+- `javascript_tool` fails on pages with a strict CSP, and the console may miss the first messages;
+- it has no spaces, folders, split view, Glance, commands, media, settings, extensions, emulation or PDF.
 
-## Ferramentas
+## Tools
 
-### As do Claude in Chrome
+### From Claude in Chrome
 
-| Ferramenta | Para quê |
+| Tool | What for |
 | --- | --- |
-| `tabs_context_mcp`, `tabs_create_mcp`, `tabs_close_mcp` | Tabs da sessão |
-| `navigate` | Abrir URL, andar para trás e para a frente |
-| `computer` | Clicar, escrever, teclas, scroll, arrastar, hover, captura, zoom |
-| `browser_batch` | Várias ações numa só chamada |
-| `read_page`, `find`, `get_page_text` | Ler a página (inclui iframes e shadow DOM) |
-| `form_input`, `file_upload`, `upload_image` | Formulários e ficheiros |
-| `javascript_tool` | Correr JavaScript na página |
-| `read_console_messages`, `read_network_requests` | Consola e rede |
-| `gif_creator` | Gravar as ações num GIF |
-| `resize_window` | Tamanho da janela |
-| `list_connected_browsers`, `select_browser`, `switch_browser` | Escolher entre vários perfis do Zen abertos |
+| `tabs_context_mcp`, `tabs_create_mcp`, `tabs_close_mcp` | The session's tabs |
+| `navigate` | Open an address, go back and forward |
+| `computer` | Click, type, press keys, scroll, drag, hover, screenshot, zoom |
+| `browser_batch` | Several actions in one call |
+| `read_page`, `find`, `get_page_text` | Read the page (including iframes and shadow DOM) |
+| `form_input`, `file_upload`, `upload_image` | Forms and files |
+| `javascript_tool` | Run JavaScript in the page |
+| `read_console_messages`, `read_network_requests` | Console and network |
+| `gif_creator` | Record the actions as a GIF |
+| `resize_window` | Window size |
+| `list_connected_browsers`, `select_browser`, `switch_browser` | Choose between several open Zen profiles |
 
-### As do Zen
+### For Zen
 
-| Ferramenta | Para quê | Autorização |
+| Tool | What for | Permission |
 | --- | --- | --- |
-| `zen_tabs` | Ver, abrir, arrumar, fechar e reabrir os teus separadores; emprestar um à sessão | Separadores |
-| `zen_spaces` | Criar, editar, ordenar e apagar espaços | Separadores |
-| `zen_folders` | Criar, editar e apagar pastas de separadores | Separadores |
-| `zen_split_view`, `zen_glance` | Ecrã dividido e Glance | Separadores |
-| `zen_windows` | Abrir, mover, focar e fechar janelas | Separadores |
-| `zen_command` | Correr comandos da paleta do Zen | Separadores |
-| `zen_media` | Controlar o que está a tocar | Separadores |
-| `zen_settings` | Aspeto e comportamento do Zen | Definições |
-| `zen_addons` | Ligar e desligar extensões, temas e mods | Definições |
-| `bookmarks` | Favoritos | Favoritos |
-| `history` | Procurar e apagar no histórico | Histórico |
-| `downloads` | Listar, descarregar, pausar e cancelar | Transferências |
-| `export_page` | Guardar a página inteira em PDF, imagem ou HTML | Site |
-| `emulate` | Telemóvel, modo escuro, idioma, fuso horário, sem rede | Site |
-| `wait_for` | Esperar por texto, elemento, endereço ou silêncio na rede | Site |
-| `site_data` | Ver nomes de cookies e armazenamento, ou apagá-los | Site |
+| `zen_tabs` | See, organise, close and reopen your tabs; lend one to the session | Tabs |
+| `zen_spaces` | Create, edit, order and delete spaces | Tabs |
+| `zen_folders` | Create, edit and delete tab folders | Tabs |
+| `zen_split_view`, `zen_glance` | Split view and Glance | Tabs |
+| `zen_windows` | Open, move, focus and close windows | Tabs |
+| `zen_command` | Run commands from Zen's palette | Tabs |
+| `zen_media` | Control what is playing | Tabs |
+| `zen_settings` | Zen's look and behaviour | Settings |
+| `zen_addons` | Turn extensions, themes and mods on and off | Settings |
+| `bookmarks` | Bookmarks | Bookmarks |
+| `history` | Search and delete from the history | History |
+| `downloads` | List, download, pause and cancel | Downloads |
+| `export_page` | Save the whole page as PDF, image or HTML | Site |
+| `emulate` | Phone, dark mode, language, time zone, offline | Site |
+| `wait_for` | Wait for text, an element, an address or a quiet network | Site |
+| `site_data` | See the names of cookies and storage, or clear them | Site |
 
-De fora ficam, de propósito: palavras-passe guardadas, valores de cookies, janelas privadas, espaços trancados, instalação de extensões, partilha, sincronização e definições de segurança. Ainda não há ferramentas para Boosts, regras de encaminhamento de espaços e atalhos de teclado.
+Left out on purpose: saved passwords, cookie values, private windows, locked spaces, installing extensions, sharing, sync and security settings. There are no tools yet for Boosts, space routing rules and keyboard shortcuts.
 
-### Diferenças face ao Claude in Chrome
+### Differences from Claude in Chrome
 
-- **`find` compara palavras, não significado.** No Chrome é um modelo que interpreta o pedido; aqui são palavras, sinónimos comuns (português e inglês) e tipos de elemento. Quando não encontra, sugere `read_page`.
-- **As tabs da sessão não aparecem agrupadas na barra lateral**, porque o Zen traz os grupos de tabs desligados. Vês quais são no botão da extensão.
-- **Listas pendentes nativas** (`<select>`) escolhem-se com `form_input`; clicar nelas dá um erro que o explica.
+- **`find` compares words, not meaning.** In Chrome a model interprets the request; here it is words, common synonyms (English and Portuguese) and element types. When it finds nothing, it suggests `read_page`.
+- **The session's tabs are not grouped in the sidebar**, because Zen ships with tab groups turned off. The extension's button shows which ones they are.
+- **Native drop-down lists** (`<select>`) are set with `form_input`; clicking them returns an error that says so.
 
-## Segurança
+## Security
 
-- **Separadores**: à partida, o Claude só vê os que abriu e os que partilhares, no botão da extensão ou no menu de contexto. Para ver os outros, pede-te acesso à área dos separadores.
-- **Áreas**: separadores, favoritos, histórico, transferências e definições têm cada uma a sua autorização, para a sessão ou para sempre.
-- **Confirmações**: o que não se desfaz (apagar espaços, favoritos, histórico ou dados de sites) e o que é delicado (extensões, programas descarregados, fechar muitos separadores) pede confirmação todas as vezes.
-- **Espaços trancados e janelas privadas** estão fora de alcance, mesmo para separadores que tenhas emprestado antes de trancar.
-- **Sites**: na primeira vez que uma sessão toca num site, o Zen pergunta-te. Podes permitir na sessão, permitir sempre ou recusar, e gerir tudo no botão da extensão.
-- **Parar**: o botão *Parar* bloqueia a sessão até a retomares.
-- **Ficheiros**: `file_upload` só lê de pastas da sessão (a pasta de trabalho, as que o Claude declarar e as de `ZEN_MCP_UPLOAD_DIRS`) e recusa o que pareça uma credencial.
-- **Segredos**: palavras-passe, cookies, JWT e tokens em URLs saem ocultados, também nas listas de separadores, no histórico e nos favoritos. É uma rede de segurança, não uma garantia.
-- Páginas internas do Zen e de outras extensões estão fora de alcance.
+- **Tabs**: to begin with, Claude sees only the tabs it opened and the ones you share, from the extension's button or the context menu. To see the others, it asks you for access to your tabs.
+- **Areas**: tabs, bookmarks, history, downloads and settings each have their own permission, for the session or for good.
+- **Confirmations**: what cannot be undone (deleting spaces, bookmarks, history or site data) and what is delicate (extensions, downloaded programs, closing many tabs) asks for confirmation every time.
+- **Locked spaces and private windows** are out of reach, even for tabs that you lent before locking.
+- **Sites**: the first time a session touches a site, Zen asks you. You can allow it for the session, always allow it or deny it, and manage it all from the extension's button.
+- **Stop**: the *Stop* button blocks the session until you resume it.
+- **Files**: `file_upload` only reads from the session's folders (the working folder, the ones Claude declares and those in `ZEN_MCP_UPLOAD_DIRS`) and refuses anything that looks like a credential.
+- **Secrets**: passwords, cookies, JWTs and tokens in addresses come out redacted, also in tab lists, history and bookmarks. This is a safety net, not a guarantee.
+- Zen's internal pages and those of other extensions are out of reach.
 
-## Desenvolver
+## Development
 
 ```bash
 npm test
 ```
 
-Lança um Zen à parte, sem janela, com perfil e pasta pessoal temporários: não toca no teu. `node test/run.mjs --lite` testa a versão lite, `--window` mostra a janela, e uma expressão regular filtra os testes pelo nome. Para testar outra versão do Zen, põe o caminho do executável em `ZEN_BIN`.
+This starts a separate Zen, without a window, with a temporary profile and home folder: it does not touch yours. `node test/run.mjs --lite` tests the lite version, `--window` shows the window, and a regular expression filters the tests by name. To test another version of Zen, put the path of its executable in `ZEN_BIN`.
 
-| Pasta | O que tem |
+| Folder | What it has |
 | --- | --- |
-| `server/` | Servidor MCP: definição das ferramentas, ficheiros, ligação ao Zen |
-| `host/` | Processo que o Zen lança e que liga a extensão ao servidor |
-| `extension/background/` | As ferramentas, as autorizações e as sessões |
-| `extension/content/` | O que corre nas páginas |
-| `extension/experiment/` | Código privilegiado: input fidedigno, espaços, pastas, definições |
-| `test/` | Testes de ponta a ponta |
+| `server/` | MCP server: tool definitions, files, connection to Zen |
+| `host/` | Process that Zen starts and that links the extension to the server |
+| `extension/background/` | The tools, the permissions and the sessions |
+| `extension/content/` | What runs in the pages |
+| `extension/experiment/` | Privileged code: trusted input, spaces, folders, settings |
+| `test/` | End-to-end tests |
 
-O input fidedigno depende de APIs internas do Gecko (`chrome://remote/…`), e as ferramentas do Zen dependem de código interno dele (`gZenWorkspaces`, `gZenFolders`, …). Se uma atualização os mudar, o `npm test` mostra o que partiu. Testado com o Zen 1.27b (Gecko 162) em macOS.
+The test pages are in Portuguese on purpose: they cover accented text and requests to `find` in Portuguese.
 
-## Desinstalar
+Trusted input depends on internal Gecko APIs (`chrome://remote/…`), and the Zen tools depend on its internal code (`gZenWorkspaces`, `gZenFolders`, …). If an update changes them, `npm test` shows what broke. Tested with Zen 1.27b (Gecko 162) on macOS.
+
+## Uninstall
 
 ```bash
 node ~/.zen-mcp/app/scripts/install.mjs uninstall
 ```
 
-Depois remove a extensão em `about:addons` e repõe as duas preferências em `about:config`.
+Then remove the extension in `about:addons` and reset the two preferences in `about:config`.
+
+## License
+
+[MIT](LICENSE)

@@ -130,7 +130,7 @@ export class Bridge {
       throw new Error(`Several Zen browsers are running: ${names}. Ask the user which one to use, then call select_browser.`);
     }
     throw new Error(
-      "No Zen browser is connected. Check that Zen is open and that the Zen MCP extension is installed and enabled (its toolbar button should say \"Ligado\"). To diagnose, the user can run: node ~/.zen-mcp/app/scripts/install.mjs doctor"
+      "No Zen browser is connected. Check that Zen is open and that the Zen MCP extension is installed and enabled (its toolbar button should say \"Connected\"). To diagnose, the user can run: node ~/.zen-mcp/app/scripts/install.mjs doctor"
     );
   }
 

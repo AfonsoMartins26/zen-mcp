@@ -13,24 +13,24 @@ const action = (label, fn, cls = "small") =>
 
 async function render() {
   const s = await send("state");
-  $("status").textContent = s.status.connected ? "Ligado" : "Desligado";
+  $("status").textContent = s.status.connected ? "Connected" : "Disconnected";
   $("status").className = s.status.connected ? "ok" : "bad";
   const hint = !s.status.connected
-    ? `O processo auxiliar não responde${s.status.error ? ` (${s.status.error})` : ""}. Volta a correr o instalador do Zen MCP.`
-    : s.trusted ? "" : "Modo simples: os cliques e as teclas são simulados pela página, e alguns sites ignoram-nos.";
+    ? `The helper process is not responding${s.status.error ? ` (${s.status.error})` : ""}. Run the Zen MCP installer again.`
+    : s.trusted ? "" : "Basic mode: clicks and keys are simulated by the page, and some sites ignore them.";
   $("hint").textContent = hint;
   $("hint").hidden = !hint;
 
   const live = s.sessions.filter(x => x.connected);
   $("share").replaceChildren();
   if (s.tab && live.length && /^https?:/.test(s.tab.url)) {
-    const card = el("div", { className: "card" }, el("div", { textContent: s.tab.session ? "O Claude tem acesso a esta tab" : "O Claude não vê esta tab" }));
+    const card = el("div", { className: "card" }, el("div", { textContent: s.tab.session ? "Claude has access to this tab" : "Claude cannot see this tab" }));
     const row = el("div", { className: "row", style: "margin-top:7px;justify-content:flex-start;flex-wrap:wrap" });
     if (s.tab.session) {
-      row.append(action("Retirar acesso", () => send("unshare", { tabId: s.tab.id })));
+      row.append(action("Remove access", () => send("unshare", { tabId: s.tab.id })));
     } else {
       for (const x of live) {
-        row.append(action(live.length > 1 ? `Partilhar com ${x.label} #${x.number}` : "Partilhar esta tab", () => send("share", { sessionId: x.id, tabId: s.tab.id })));
+        row.append(action(live.length > 1 ? `Share with ${x.label} #${x.number}` : "Share this tab", () => send("share", { sessionId: x.id, tabId: s.tab.id })));
       }
     }
     card.append(row);
@@ -42,25 +42,25 @@ async function render() {
       el("div", { className: "row" },
         el("strong", { textContent: `${x.label} #${x.number}` }),
         x.stopped
-          ? action("Retomar", () => send("stop", { sessionId: x.id, stopped: false }))
-          : action("Parar", () => send("stop", { sessionId: x.id, stopped: true }))),
-      ...(x.tabs.length ? x.tabs.map(t => el("div", { className: "tab", textContent: t.title || t.url, title: t.url })) : [el("div", { className: "tab", textContent: "Sem tabs" })])
-    )) : [el("p", { className: "muted", textContent: "Nenhuma sessão do Claude está a usar o Zen." })])
+          ? action("Resume", () => send("stop", { sessionId: x.id, stopped: false }))
+          : action("Stop", () => send("stop", { sessionId: x.id, stopped: true }))),
+      ...(x.tabs.length ? x.tabs.map(t => el("div", { className: "tab", textContent: t.title || t.url, title: t.url })) : [el("div", { className: "tab", textContent: "No tabs" })])
+    )) : [el("p", { className: "muted", textContent: "No Claude session is using Zen." })])
   );
 
   $("areasBox").hidden = !s.settings.areas.length;
   $("areas").replaceChildren(...s.settings.areas.map(a => el("div", { className: "card row" },
-    el("span", { textContent: `Pode ${s.areas[a]}` }),
-    action("Remover", () => send("settings", { areas: s.settings.areas.filter(x => x !== a) })))));
+    el("span", { textContent: `Can ${s.areas[a]}` }),
+    action("Remove", () => send("settings", { areas: s.settings.areas.filter(x => x !== a) })))));
 
   $("ask").checked = s.settings.ask;
   const site = (host, list, state) => el("div", { className: "card row" },
     el("span", { className: "host", textContent: host }),
     el("span", { className: "row" }, el("span", { className: list === "allowed" ? "ok" : "bad", textContent: state }),
-      action("Remover", () => send("settings", { [list]: s.settings[list].filter(h => h !== host) }))));
+      action("Remove", () => send("settings", { [list]: s.settings[list].filter(h => h !== host) }))));
   $("sites").replaceChildren(
-    ...s.settings.allowed.map(h => site(h, "allowed", "Permitido")),
-    ...s.settings.blocked.map(h => site(h, "blocked", "Bloqueado"))
+    ...s.settings.allowed.map(h => site(h, "allowed", "Allowed")),
+    ...s.settings.blocked.map(h => site(h, "blocked", "Blocked"))
   );
 }
 

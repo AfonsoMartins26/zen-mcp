@@ -107,12 +107,12 @@ test("has the 20 tools of Claude in Chrome with the same parameters, and its own
 
 test("asks before the first use of a site; deny blocks, always is remembered", async () => {
   const denied = c.raw("navigate", { url: `${other}/article` });
-  assert.match(await answer("Recusar"), new RegExp(`localhost:${port}`));
+  assert.match(await answer("Deny"), new RegExp(`localhost:${port}`));
   const d = await denied;
   assert.ok(d.error);
   assert.match(d.text, /declined/);
   const ok = c.raw("navigate", { url: base });
-  await answer("Permitir sempre");
+  await answer("Always allow");
   const r = await ok;
   assert.ok(!r.error, r.text);
   assert.match(r.text, /"title": "Início"/);
@@ -141,7 +141,7 @@ test("navigate: back, forward, redirect, errors", async () => {
   const closed = await site({});
   await new Promise(r => closed.server.close(r));
   const pending = c.raw("navigate", { url: `http://127.0.0.1:${closed.port}/`, tabId: tab });
-  await answer("Permitir nesta sessão");
+  await answer("Allow for this session");
   const refused = await pending;
   assert.match(refused.text, /Could not load/);
   assert.ok(refused.error, refused.text);
@@ -573,7 +573,7 @@ test("sessions are isolated, and browsers can be listed, selected and paired", a
   assert.match((await d.call("select_browser", { deviceId: b.deviceId })).text, /now uses Zen/);
   assert.ok((await d.raw("select_browser", { deviceId: "nada" })).error);
   const p = d.raw("switch_browser");
-  assert.match(await answer("Ligar"), /Ligar o Claude a este Zen/);
+  assert.match(await answer("Connect"), /Connect Claude to this Zen/);
   assert.match((await p).text, /The user connected Zen/);
   d.close();
 });

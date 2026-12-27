@@ -19,34 +19,34 @@ function button(label, value, primary) {
     return;
   }
   if (data.kind === "pair") {
-    $("title").textContent = "Ligar o Claude a este Zen?";
-    $("body").textContent = `A sessão "${data.session}" quer usar este browser.`;
+    $("title").textContent = "Connect Claude to this Zen?";
+    $("body").textContent = `The session "${data.session}" wants to use this browser.`;
     $("nameRow").hidden = false;
     $("name").value = data.name;
-    button("Ligar", () => ({ accept: true, name: $("name").value.trim() }), true);
-    button("Agora não", { accept: false });
+    button("Connect", () => ({ accept: true, name: $("name").value.trim() }), true);
+    button("Not now", { accept: false });
   } else if (data.kind === "area") {
-    $("title").textContent = "Dar ao Claude acesso a mais do Zen?";
+    $("title").textContent = "Give Claude access to more of Zen?";
     const what = document.createElement("strong");
     what.textContent = data.what;
-    $("body").append("A sessão ", `"${data.session}"`, " quer ", what, ".");
-    button("Permitir nesta sessão", "once", true);
-    button("Permitir sempre", "always");
-    button("Recusar", "deny");
+    $("body").append("The session ", `"${data.session}"`, " wants to ", what, ".");
+    button("Allow for this session", "once", true);
+    button("Always allow", "always");
+    button("Deny", "deny");
   } else if (data.kind === "confirm") {
     $("title").textContent = data.title;
     $("body").textContent = data.text;
     $("body").className = "detail";
     button(data.yes, true);
-    button("Cancelar", false, true).focus();
+    button("Cancel", false, true).focus();
   } else {
-    $("title").textContent = "Deixar o Claude agir neste site?";
+    $("title").textContent = "Let Claude act on this site?";
     const host = document.createElement("span");
     host.className = "host";
     host.textContent = data.host;
-    $("body").append("A sessão ", `"${data.session}"`, " quer ler e usar ", host, " com as tuas sessões iniciadas.");
-    button("Permitir nesta sessão", "once", true);
-    button("Permitir sempre", "always");
-    button("Recusar", "deny");
+    $("body").append("The session ", `"${data.session}"`, " wants to read and use ", host, " with your signed-in accounts.");
+    button("Allow for this session", "once", true);
+    button("Always allow", "always");
+    button("Deny", "deny");
   }
 })();
