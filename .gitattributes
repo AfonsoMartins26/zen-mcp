@@ -1,0 +1,5 @@
+# Same line endings on every system: the shell and Python files need them.
+* text=auto eol=lf
+
+*.gif binary
+*.png binary
