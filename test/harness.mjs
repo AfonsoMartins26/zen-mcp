@@ -140,7 +140,11 @@ export class Zen {
   }
 
   clean() {
-    fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // Zen may still be writing
+    try {
+      fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      // One of Zen's processes is still writing. The system empties its temporary folder by itself.
+    }
   }
 }
 
