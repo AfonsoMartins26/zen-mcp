@@ -1,0 +1,293 @@
+/**
+ * Installs, checks and removes Zen MCP.
+ *
+ *   install            copy the program to ~/.zen-mcp and register the native host
+ *     --prefs          also allow unsigned and privileged extensions in the default Zen profile
+ *     --claude         also add the server to Claude Code (user scope)
+ *     --lite           use the extension without privileged code
+ *   open               open the extension in Zen, which asks for confirmation
+ *   doctor             say what is and is not working
+ *   uninstall          undo everything that install did
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const home = os.homedir();
+const base = process.env.ZEN_MCP_HOME || path.join(home, ".zen-mcp");
+const app = path.join(base, "app");
+const EXTENSION = "zen-mcp@zen-mcp.local";
+const PREFS = ["xpinstall.signatures.required", "extensions.experiments.enabled"];
+const PREF_VALUES = { [PREFS[0]]: false, [PREFS[1]]: true };
+const SERVER = "zen-browser";
+const BEGIN = "// zen-mcp begin";
+const END = "// zen-mcp end";
+
+const [command = "help", ...rest] = process.argv.slice(2);
+const has = flag => rest.includes(flag);
+
+const places = {
+  darwin: {
+    hosts: path.join(home, "Library/Application Support/Mozilla/NativeMessagingHosts"),
+    profiles: [path.join(home, "Library/Application Support/zen")],
+  },
+  linux: {
+    hosts: path.join(home, ".mozilla/native-messaging-hosts"),
+    profiles: [path.join(home, ".zen"), path.join(home, ".config/zen"), path.join(home, ".var/app/app.zen_browser.zen/.zen")],
+  },
+}[process.platform];
+
+const manifestPath = places && path.join(places.hosts, "zen_mcp.json");
+
+/** `node` as found on PATH: the resolved path changes with every upgrade. */
+function findNode() {
+  for (const dir of (process.env.PATH || "").split(path.delimiter)) {
+    const file = path.join(dir, "node");
+    if (path.isAbsolute(dir) && !/(fnm_multishells|\/T\/|\/tmp\/)/.test(dir) && fs.existsSync(file)) {
+      return file;
+    }
+  }
+  return process.execPath;
+}
+
+const quote = s => `'${s.replaceAll("'", `'\\''`)}'`;
+
+function wrapper(name, script) {
+  // Zen and desktop apps start programs with a bare PATH, so spell out node.
+  const nodes = [...new Set([findNode(), "/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node", process.execPath])];
+  const file = path.join(base, name);
+  fs.writeFileSync(
+    file,
+    `#!/bin/sh\nexport ZEN_MCP_HOME=${quote(base)}\nfor n in ${nodes.map(quote).join(" ")}; do\n  [ -x "$n" ] && exec "$n" ${quote(path.join(app, script))}\ndone\necho "zen-mcp: node not found" >&2\nexit 1\n`,
+    { mode: 0o755 }
+  );
+  return file;
+}
+
+/** The profile Zen opens by default. */
+function defaultProfile() {
+  for (const dir of places.profiles) {
+    for (const [file, re] of [["installs.ini", /^Default=(.+)$/m], ["profiles.ini", /^Path=(.+)$/m]]) {
+      const found = fs.existsSync(path.join(dir, file)) && re.exec(fs.readFileSync(path.join(dir, file), "utf8"));
+      if (found && fs.existsSync(path.resolve(dir, found[1].trim()))) {
+        return path.resolve(dir, found[1].trim());
+      }
+    }
+  }
+  return null;
+}
+
+const withoutBlock = s => s.replace(new RegExp(`\\n?${BEGIN}[\\s\\S]*?${END}\\n?`), "\n").replace(/^\n+/, "");
+
+function writePrefs(profile) {
+  const file = path.join(profile, "user.js");
+  const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (old && !fs.existsSync(`${file}.zen-mcp-backup`)) {
+    fs.copyFileSync(file, `${file}.zen-mcp-backup`);
+  }
+  const lines = PREFS.map(p => `user_pref("${p}", ${PREF_VALUES[p]});`).join("\n");
+  const rest = withoutBlock(old);
+  fs.writeFileSync(file, `${rest}${rest && !rest.endsWith("\n") ? "\n" : ""}${BEGIN}\n${lines}\n${END}\n`);
+}
+
+function readPref(profile, name) {
+  const file = path.join(profile, "prefs.js");
+  const m = fs.existsSync(file) && new RegExp(`user_pref\\("${name.replaceAll(".", "\\.")}", (true|false)\\)`).exec(fs.readFileSync(file, "utf8"));
+  return m ? m[1] === "true" : null;
+}
+
+/** When the running Zen started, if that was before our preferences were written: it only reads them at startup. */
+function staleZen(profile) {
+  const user = profile && path.join(profile, "user.js");
+  if (!user || !fs.existsSync(user) || !fs.readFileSync(user, "utf8").includes(BEGIN) || PREFS.every(p => readPref(profile, p) === PREF_VALUES[p])) {
+    return null;
+  }
+  let list;
+  try {
+    list = execFileSync("ps", ["-axo", "lstart=,comm="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
+  } catch {
+    return null;
+  }
+  const written = fs.statSync(user).mtimeMs;
+  const starts = [...list.matchAll(/^\s*(\w{3} \w{3} +\d+ [\d:]+ \d{4})\s+(?:.*\/)?zen(?:-bin)?\s*$/gm)].map(m => new Date(m[1]));
+  return starts.find(d => d.getTime() < written) ?? null;
+}
+
+const quit = process.platform === "darwin" ? "Cmd+Q" : "Ctrl+Q";
+const restartFirst = since => `Falta reiniciar o Zen: está aberto desde ${since.toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" })} e ainda não leu as preferências novas.
+  Fecha-o com ${quit} (fechar a janela não chega), volta a abri-lo e corre: node ${path.join(app, "scripts/install.mjs")} open`;
+
+/** Our entry in Claude Code, or null. Throws if the name belongs to something else. */
+function registered() {
+  let text;
+  try {
+    text = claude("get", SERVER);
+  } catch {
+    return null;
+  }
+  if (!text.includes(path.join(base, "server.sh"))) {
+    throw new Error(`O Claude Code já tem outro servidor chamado "${SERVER}". Não lhe mexi.`);
+  }
+  return text;
+}
+
+function claude(...args) {
+  return execFileSync("claude", ["mcp", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function install() {
+  if (path.resolve(root) === path.resolve(app)) {
+    throw new Error("Run install from the project folder, not from the installed copy");
+  }
+  const xpi = path.join(root, "dist", has("--lite") ? "zen-mcp-lite.xpi" : "zen-mcp.xpi");
+  if (!fs.existsSync(xpi)) {
+    execFileSync(process.execPath, [path.join(root, "scripts/build.mjs")], { stdio: "inherit" });
+  }
+  fs.mkdirSync(base, { recursive: true, mode: 0o700 });
+  fs.rmSync(app, { recursive: true, force: true });
+  for (const part of ["server", "host", "scripts"]) {
+    fs.cpSync(path.join(root, part), path.join(app, part), { recursive: true });
+  }
+  fs.copyFileSync(path.join(root, "package.json"), path.join(app, "package.json"));
+  fs.copyFileSync(xpi, path.join(base, "zen-mcp.xpi"));
+  const host = wrapper("host.sh", "host/host.mjs");
+  const server = wrapper("server.sh", "server/index.mjs");
+  fs.mkdirSync(places.hosts, { recursive: true });
+  fs.writeFileSync(manifestPath, `${JSON.stringify({
+    name: "zen_mcp", description: "Zen MCP native host", path: host, type: "stdio", allowed_extensions: [EXTENSION],
+  }, null, 2)}\n`);
+  console.log(`✓ Programa em ${base}`);
+  console.log(`✓ Host nativo registado em ${manifestPath}`);
+
+  if (has("--prefs")) {
+    const profile = defaultProfile();
+    if (!profile) {
+      throw new Error("Não encontrei o perfil do Zen");
+    }
+    writePrefs(profile);
+    console.log(`✓ Preferências escritas em ${path.join(profile, "user.js")} (têm efeito quando o Zen reiniciar)`);
+  }
+  if (has("--claude")) {
+    if (!registered()) {
+      claude("add", "--scope", "user", SERVER, "--", server);
+    }
+    console.log(`✓ Servidor "${SERVER}" no Claude Code (todas as pastas)`);
+  }
+  console.log(`\nFalta: ${has("--prefs") ? "reiniciar o Zen e " : ""}instalar a extensão com\n  node ~/.zen-mcp/app/scripts/install.mjs open`);
+}
+
+function openExtension() {
+  const since = staleZen(defaultProfile());
+  if (since) {
+    throw new Error(restartFirst(since));
+  }
+  const file = path.join(base, "zen-mcp.xpi");
+  if (process.platform === "darwin") {
+    execFileSync("open", ["-a", "Zen", file]);
+  } else {
+    execFileSync("xdg-open", [file]);
+  }
+  console.log("O Zen vai perguntar se queres adicionar o Zen MCP. Confirma lá.\nSe tiveres o Zen a abrir ligações no Little Zen, a pergunta aparece nessa janela pequena.");
+}
+
+function hello(file) {
+  return new Promise(resolve => {
+    const s = net.connect(file);
+    const end = v => {
+      s.destroy();
+      resolve(v);
+    };
+    s.setTimeout(2000, () => end(null));
+    s.on("error", () => end(null));
+    s.on("connect", () => s.write('{"type":"hello"}\n'));
+    s.on("data", d => end(JSON.parse(String(d).split("\n")[0])));
+  });
+}
+
+async function doctor() {
+  let bad = 0;
+  const check = (ok, good, fix) => {
+    bad += ok ? 0 : 1;
+    console.log(ok ? `✓ ${good}` : `✗ ${fix}`);
+  };
+  check(fs.existsSync(path.join(app, "server/index.mjs")), `Programa em ${base}`, "O programa não está instalado: corre install");
+  let manifest = null;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  } catch {}
+  check(manifest && fs.existsSync(manifest.path), "Host nativo registado", "O host nativo não está registado: corre install");
+  const profile = defaultProfile();
+  const since = staleZen(profile);
+  if (since) {
+    check(false, "", restartFirst(since));
+  } else if (profile) {
+    const exts = path.join(profile, "extensions", `${EXTENSION}.xpi`);
+    check(fs.existsSync(exts), "Extensão instalada no perfil por omissão", "A extensão não está instalada no perfil por omissão: corre open");
+    for (const p of PREFS) {
+      const v = readPref(profile, p);
+      check(v === PREF_VALUES[p], `${p} = ${v}`, `${p} devia ser ${PREF_VALUES[p]}: muda-a em about:config, ou corre install --prefs e reinicia o Zen`);
+    }
+  }
+  const run = path.join(base, "run");
+  const socks = fs.existsSync(run) ? fs.readdirSync(run).filter(f => f.endsWith(".sock")) : [];
+  const live = (await Promise.all(socks.map(f => hello(path.join(run, f))))).filter(Boolean);
+  // Not worth a second complaint while the restart is pending.
+  (live.length || !since) && check(live.length > 0, `Ligado a: ${live.map(i => `${i.name} (extensão ${i.version}, ${i.trustedInput ? "input fidedigno" : "modo simples"})`).join(", ")}`,
+    "Nenhum Zen ligado: abre o Zen e confirma que a extensão está ativa em about:addons");
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const old = live.find(i => i.version !== version);
+  if (old) {
+    check(false, "", `A extensão no Zen é a ${old.version} e o programa é o ${version}: corre open e aceita a extensão no Zen`);
+  }
+  let known = null;
+  try {
+    known = registered();
+  } catch {}
+  check(known, "Servidor registado no Claude Code", "O servidor não está no Claude Code: corre install --claude");
+  process.exitCode = bad ? 1 : 0;
+}
+
+function uninstall() {
+  try {
+    if (registered()) {
+      claude("remove", "--scope", "user", SERVER);
+      console.log("✓ Removido do Claude Code");
+    }
+  } catch (e) {
+    console.log(`  ${e.message}`);
+  }
+  fs.rmSync(manifestPath, { force: true });
+  const profile = defaultProfile();
+  const user = profile && path.join(profile, "user.js");
+  if (user && fs.existsSync(user) && fs.readFileSync(user, "utf8").includes(BEGIN)) {
+    const left = withoutBlock(fs.readFileSync(user, "utf8"));
+    if (left.trim()) {
+      fs.writeFileSync(user, left);
+    } else {
+      fs.rmSync(user);
+    }
+    console.log("✓ Preferências retiradas do user.js");
+    console.log(`  O Zen guarda os últimos valores: repõe em about:config ${PREFS.join(" e ")}`);
+  }
+  fs.rmSync(base, { recursive: true, force: true });
+  console.log(`✓ ${base} apagado\n\nFalta remover a extensão em about:addons.`);
+}
+
+const commands = { install, open: openExtension, doctor, uninstall };
+if (!places) {
+  console.error("Zen MCP funciona em macOS e Linux");
+  process.exit(1);
+}
+if (!Object.hasOwn(commands, command)) {
+  console.log("Uso: node scripts/install.mjs install [--prefs] [--claude] [--lite] | open | doctor | uninstall");
+  process.exit(command === "help" ? 0 : 1);
+}
+try {
+  await commands[command]();
+} catch (e) {
+  console.error(`✗ ${e.stderr || e.message}`);
+  process.exit(1);
+}

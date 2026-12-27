@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf8f5, #1f1e1d);
+  --card: light-dark(#fff, #2a2928);
+  --text: light-dark(#26241f, #f1efe9);
+  --muted: light-dark(#6d6960, #aaa69c);
+  --line: light-dark(#e4e0d7, #3d3b38);
+  --accent: #c94f34;
+  --ok: light-dark(#2b7a4b, #6cc490);
+  --bad: light-dark(#b3261e, #ff8a80);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
+h1 { font-size: 15px; margin: 0; }
+h2 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); font-weight: 600; }
+p { margin: 6px 0; }
+.muted { color: var(--muted); }
+button {
+  font: inherit; font-weight: 600; padding: 7px 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.small { padding: 3px 9px; font-size: 12px; }
+input[type=text] {
+  width: 100%; font: inherit; padding: 7px 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); color: var(--text);
+}
+.popup { width: 340px; padding: 14px 16px 16px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-top: 6px; }
+.tab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+.prompt { padding: 22px 24px; min-height: 100vh; display: flex; flex-direction: column; gap: 6px; }
+.prompt h1 { font-size: 17px; }
+.host { font-weight: 700; overflow-wrap: anywhere; }
+.actions { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; }
+.detail { white-space: pre-line; overflow-wrap: anywhere; max-height: 190px; overflow: auto; }

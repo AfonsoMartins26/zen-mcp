@@ -1,0 +1,64 @@
+[
+  {
+    "namespace": "zenMcp",
+    "description": "Privileged helpers for Zen MCP: call() acts on one tab, browser() on Zen itself; events come from onEvent.",
+    "functions": [
+      {
+        "name": "call",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "method",
+            "type": "string"
+          },
+          {
+            "name": "tabId",
+            "type": "integer"
+          },
+          {
+            "name": "args",
+            "type": "any",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "name": "browser",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "method",
+            "type": "string"
+          },
+          {
+            "name": "args",
+            "type": "any",
+            "optional": true
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "name": "onEvent",
+        "type": "function",
+        "parameters": [
+          {
+            "name": "tabId",
+            "type": "integer"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "data",
+            "type": "any"
+          }
+        ]
+      }
+    ]
+  }
+]
