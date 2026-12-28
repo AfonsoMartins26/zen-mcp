@@ -40,6 +40,9 @@ console.log('olá consola', {a:1}); console.warn('aviso de teste'); setTimeout((
 <button id="c" onclick="r.textContent='confirm '+confirm('apagar tudo?')">Confirmar</button>
 <button id="p" onclick="r.textContent='prompt '+prompt('nome?')">Perguntar</button><p id="r">nada</p>`,
   "/unload": `<title>Por guardar</title><input id="t"><script>addEventListener('beforeunload',e=>e.preventDefault())</script>`,
+  "/labels": `<title>Etiquetas</title><label>País <select><option>Portugal</option><option>Espanha</option></select></label>
+<label>Morada <textarea>Rua velha</textarea></label>
+<label>Cidade <input list="cities"><datalist id="cities"><option>Braga</option></datalist></label>`,
   "/files": `<title>Ficheiros</title><label>Anexo <input type="file" id="one"></label><input type="file" id="many" multiple hidden aria-label="Vários">
 <button id="hidden">Escolher ficheiro</button><div id="drop" style="width:300px;height:80px;background:#eee">Larga aqui</div><pre id="out"></pre>
 <script>

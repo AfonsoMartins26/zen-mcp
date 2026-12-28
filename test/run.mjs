@@ -147,6 +147,20 @@ test("navigate: back, forward, redirect, errors", async () => {
   assert.ok(refused.error, refused.text);
 });
 
+test("navigate: a path is relative to the page the tab is on", async () => {
+  await go("/article");
+  const to = async url => (await c.call("navigate", { url, tabId: tab })).text;
+  assert.match(await to("/?a=1"), new RegExp(`Navigated to ${base}/\\?a=1\n`));
+  assert.match(await to("?a=2"), new RegExp(`Navigated to ${base}/\\?a=2\n`));
+  assert.match(await to("./article"), new RegExp(`Navigated to ${base}/article\n`));
+  const nowhere = await c.raw("navigate", { url: "/article", newTab: true });
+  assert.ok(nowhere.error);
+  assert.match(nowhere.text, /full address/);
+  const beside = await c.call("navigate", { url: "/article", tabId: tab, newTab: true });
+  assert.match(beside.text, new RegExp(`Navigated to ${base}/article\n`));
+  await c.call("tabs_close_mcp", { tabId: Number(/Executed on tabId: (\d+)/.exec(beside.text)[1]) });
+});
+
 test("screenshot has the announced size, and scale and zoom work", async () => {
   await go("/");
   const s = await act("screenshot");
@@ -182,6 +196,17 @@ test("read_page: roles, names, values, shadow DOM, hidden secrets", async () => 
   assert.ok(part.includes("Enviar") && !part.includes("Loja de fruta"));
   const cutOff = (await c.call("read_page", { tabId: tab, max_chars: 300 })).text;
   assert.match(cutOff, /Output truncated/);
+});
+
+test("fields are named by their label, without the options or text inside it", async () => {
+  await go("/labels");
+  const { text } = await c.call("read_page", { tabId: tab });
+  assert.match(text, /combobox "País" \[/);
+  assert.match(text, /textbox "Morada" \[/);
+  assert.match(text, /"Cidade" \[/);
+  assert.match(text, /option "Espanha"/);
+  assert.match((await c.call("find", { query: "Espanha", tabId: tab })).text, /Espanha/);
+  await go("/");
 });
 
 test("find: Portuguese and English, by purpose and by text", async () => {

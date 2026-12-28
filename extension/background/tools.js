@@ -488,6 +488,19 @@ function normalizeUrl(raw) {
   return `https://${url}`;
 }
 
+/** Resolves a path, such as "/basket" or "?page=2", against the page the tab is on. */
+async function fullUrl(session, url, tabId) {
+  const path = url.trim();
+  if (!/^(\.{0,2}\/|[?#])/.test(path)) {
+    return normalizeUrl(path);
+  }
+  const page = tabId === undefined ? null : (await requireTab(session, tabId)).url;
+  if (!page || isBlank(page)) {
+    throw new ToolError(`"${path}" is only a path. Give the full address, or the tabId of a tab already on that site.`);
+  }
+  return normalizeUrl(new URL(path, page).href);
+}
+
 // NS_BINDING_ABORTED. Also seen when a load restarts in another process.
 const ABORTED = /ABORTED|0x804b0002|2152398850/i;
 
@@ -551,7 +564,7 @@ async function navigate(session, args) {
   if (history && (tabId === undefined || newTab)) {
     throw new ToolError(`tabId is required for "${history}"`);
   }
-  const target = history ? null : normalizeUrl(url);
+  const target = history ? null : await fullUrl(session, url, tabId);
   if (target) {
     await ensureAllowed(session, target);
   }

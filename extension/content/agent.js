@@ -97,6 +97,18 @@ if (!globalThis.__zenAgent) {
       return clean(t);
     }
 
+    /** The text of a label, without the options or the text of a field inside it. */
+    function labelText(label) {
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      let t = "";
+      while (walker.nextNode()) {
+        if (!walker.currentNode.parentElement.closest("select, textarea, datalist")) {
+          t += walker.currentNode.data;
+        }
+      }
+      return t;
+    }
+
     function nameOf(el, role = roleOf(el)) {
       const by = el.getAttribute("aria-labelledby");
       if (by) {
@@ -118,7 +130,7 @@ if (!globalThis.__zenAgent) {
         return clean(el.value || el.title || el.type);
       }
       if (/^(input|select|textarea|meter|progress)$/.test(tag)) {
-        const label = el.labels?.length ? clean([...el.labels].map(l => l.textContent).join(" ")) : "";
+        const label = el.labels?.length ? clean([...el.labels].map(labelText).join(" ")) : "";
         return label || clean(el.placeholder || el.title || el.name);
       }
       if (tag === "svg") {

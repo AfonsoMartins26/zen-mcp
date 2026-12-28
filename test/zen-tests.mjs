@@ -333,6 +333,7 @@ export function zenTests({ test, zen, base, other, answer, client, tab, go, js, 
     assert.equal((await json("bookmarks", { action: "update", id, title: "Mangas", url: "exemplo.pt" })).url, "https://exemplo.pt/");
     assert.equal((await json("bookmarks", { action: "list", id: folder }))[0].title, "Mangas");
     assert.ok((await raw("bookmarks", { action: "create", title: "x", url: "javascript:alert(1)" })).error);
+    assert.match((await raw("bookmarks", { action: "create", title: "x", url: "/basket" })).text, /not a valid address/);
     const gone = await answering("Delete", "bookmarks", { action: "remove", id: folder });
     assert.match(gone.said, /bookmark folder "Pasta de teste"[^]*It has 1 bookmark\./);
     assert.deepEqual(await json("bookmarks", { action: "search", query: "Mangas" }), []);

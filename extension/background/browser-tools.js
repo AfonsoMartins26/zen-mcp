@@ -47,6 +47,10 @@ const idsOf = ({ tabIds, tabId }) => {
 function webUrl(raw, what = "url") {
   let u;
   try {
+    // "https://" in front of "/basket" would make a site called "basket".
+    if (/^[/?#.]/.test(raw)) {
+      throw new Error("only a path");
+    }
     u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[\w.-]+:\d/.test(raw) ? raw : `https://${raw}`);
   } catch {
     throw new ToolError(`${what} is not a valid address: ${raw}`);

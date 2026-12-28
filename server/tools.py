@@ -36,7 +36,7 @@ TOOLS = [
         "navigate", "Navigate",
         "Opens a URL, or goes back or forward in the tab's history, and waits for the page to load. Without tabId (URLs only) it uses the first tab of the session's group and creates one if needed. With newTab: true it opens the URL in a new tab. The result lists the tabs and their IDs.",
         {
-            "url": string('URL to open, with or without protocol (defaults to https://, or http:// for localhost). Use "back" or "forward" to move through history.'),
+            "url": string('URL to open, with or without protocol (defaults to https://, or http:// for localhost). With tabId, a path such as "/basket" is relative to the page the tab is on. Use "back" or "forward" to move through history.'),
             "tabId": number('Tab to navigate. Required for "back"/"forward" and inside browser_batch.'),
             "newTab": boolean("Open the URL in a new tab of the group; tabId is ignored. Not for use inside browser_batch."),
             "force": boolean('Discard unsaved changes when the page would show a "Leave site?" dialog. Defaults to false: navigation is blocked with an error so you can decide. Set it only after that error, and only if the input is your own or the user agreed to lose it.'),
