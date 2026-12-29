@@ -67,6 +67,7 @@ class Tools:
             "file_upload": self.file_upload,
             "upload_image": self.upload_image,
             "computer": self.computer,
+            "click": self.click,
             "browser_batch": self.browser_batch,
         }
 
@@ -123,7 +124,13 @@ class Tools:
         file = {"name": name, "mimeType": image["mimeType"], "data": image["data"]}
         return await self.browser("upload", {"tabId": args["tabId"], **spot, "files": [file]})
 
+    async def click(self, args):
+        """What computer does with left_click, under the name that small models look for."""
+        return await self.browser("computer", {**args, "action": "left_click"})
+
     async def computer(self, args):
+        if args["action"] == "click":  # not in the list of actions, but some models ask for it
+            return await self.click(args)
         out = Content()
         for block in await self.browser("computer", args):
             if block["type"] != "image":

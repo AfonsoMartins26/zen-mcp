@@ -1,4 +1,4 @@
-"""Tool definitions. The first 20 have the names and parameters of the Claude in Chrome MCP."""
+"""Tool definitions. Except for click, the ones in this file have the names and parameters of the Claude in Chrome MCP."""
 from schema import boolean, choice, define, number, string
 from zen_tools import ZEN_TOOLS
 
@@ -79,6 +79,17 @@ TOOLS = [
             "action_summary": SUMMARY,
         },
         ["action", "tabId"],
+    ),
+    define(
+        "click", "Click",
+        "Clicks once, with the left button, on an element (ref) or a point of the screenshot (coordinate). For other clicks, typing, keys, scrolling and screenshots use computer.",
+        {
+            "tabId": tab_id(),
+            "ref": string(f"{REF} Give ref or coordinate, not both."),
+            "coordinate": point("[x, y] from the top-left of the viewport. Give ref or coordinate, not both."),
+            "action_summary": SUMMARY,
+        },
+        ["tabId"],
     ),
     define(
         "browser_batch", "Run several actions",
@@ -196,7 +207,7 @@ TOOLS = [
     ),
     define(
         "gif_creator", "Record a GIF",
-        "Records the session's actions and exports them as an animated GIF with click markers, action labels and a progress bar. While recording, each computer, navigate and form action except a screenshot adds a frame; use computer's `wait` for a frame of the page as it is.",
+        "Records the session's actions and exports them as an animated GIF with click markers, action labels and a progress bar. While recording, each click, computer, navigate and form action except a screenshot adds a frame; use computer's `wait` for a frame of the page as it is.",
         {
             "action": choice(["start_recording", "stop_recording", "export", "clear"], "start_recording, stop_recording (keeps the frames), export (creates the GIF) or clear (discards the frames)."),
             "tabId": tab_id("A tab of the session being recorded"),

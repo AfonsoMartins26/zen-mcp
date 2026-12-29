@@ -98,7 +98,7 @@ test("has the 20 tools of Claude in Chrome with the same parameters, and its own
   ]));
   mine.file_upload = mine.file_upload.replace("paths!", "paths");
   const own = Object.keys(mine).filter(n => !Object.hasOwn(CHROME, n));
-  assert.equal(own.length, 17);
+  assert.equal(own.length, 18);
   own.forEach(n => delete mine[n]);
   assert.deepEqual(mine, CHROME);
   const actions = result.tools.find(t => t.name === "computer").inputSchema.properties.action.enum;
@@ -248,6 +248,22 @@ test("clicks by ref and coordinate, single, double, triple, right", async () => 
   const far = await act("left_click", { ref: await ref("Botão do fundo") });
   assert.match(far.text, /Clicked/);
   assert.match(await js("events.at(-1).t"), /click:far/);
+});
+
+test("click has a tool of its own, and computer takes it as an action", async () => {
+  await go("/");
+  const buy = await ref("manga carrinho");
+  const shot = await act("screenshot");
+  const [x, y] = JSON.parse(await js("const r=document.getElementById('buy').getBoundingClientRect(); JSON.stringify([r.x+r.width/2, r.y+r.height/2].map(v => v/innerWidth))"));
+  const width = Number(/(\d+)x/.exec(shot.text)[1]);
+  assert.equal((await c.call("click", { tabId: tab, ref: buy })).text, `Clicked ${buy}`);
+  await c.call("click", { tabId: tab, coordinate: [x * width, y * width] });
+  await c.call("browser_batch", { actions: [{ name: "click", input: { tabId: tab, ref: buy } }] });
+  await act("click", { ref: buy });
+  const clicks = JSON.parse(await js("events.filter(e => e.t === 'click:buy')"));
+  assert.equal(clicks.length, 4);
+  assert.ok(lite || clicks.every(e => e.trusted));
+  assert.match((await c.raw("click", { tabId: tab })).text, /needs a coordinate or a ref/);
 });
 
 test("typing: accents, emoji, Enter submits, shortcuts and repeat", async () => {

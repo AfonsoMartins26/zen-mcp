@@ -8,7 +8,7 @@ Let Claude use your [Zen Browser](https://zen-browser.app): read and fill in pag
 
 <sub>A real session with Claude Code, shortened. The shop is invented.</sub>
 
-It has 37 tools: the 20 of *Claude in Chrome*, with the same names and parameters, and 17 for Zen itself.
+It has 38 tools: the 20 of *Claude in Chrome*, with the same names and parameters, 17 for Zen itself, and `click`.
 
 **[User guide](docs/GUIDE.md)** · [Install](#install) · [Tools](#tools) · [Security](#security)
 
@@ -127,6 +127,8 @@ With these on, install only extensions you trust: a malicious extension that you
 | `gif_creator` | Record the actions as a GIF |
 | `resize_window` | Window size |
 | `list_connected_browsers`, `select_browser`, `switch_browser` | Choose between several open Zen profiles |
+
+`click` is not one of them. It does the same as `computer` with `left_click`, under the name that small models look for.
 
 ### For Zen
 
